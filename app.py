@@ -238,12 +238,14 @@ def display_profiler_results(tokens, profile_map, name, wl_name):
     all_cats = sorted(list(set(profile_map.values())))
     rows = []
     for cat in all_cats:
-        freq = cat_counts.get(cat, 0); perc = (freq / total * 100) if total > 0 else 0
+        freq = cat_counts.get(cat, 0); prop = (freq / total) if total > 0 else 0
+        perc = prop * 100
         label = f"Level {cat}" if str(cat).isdigit() else str(cat)
-        rows.append({"Category": label, "Frequency": freq, "Percentage (%)": round(perc, 2)})
+        rows.append({"Category": label, "Frequency": freq, "Proportion": round(prop, 4), "Percentage (%)": round(perc, 2)})
     
-    oov_f = sum(oov_counts.values()); oov_p = (oov_f / total * 100) if total > 0 else 0
-    rows.append({"Category": "OOV", "Frequency": oov_f, "Percentage (%)": round(oov_p, 2)})
+    oov_f = sum(oov_counts.values()); oov_prop = (oov_f / total) if total > 0 else 0
+    oov_perc = oov_prop * 100
+    rows.append({"Category": "OOV", "Frequency": oov_f, "Proportion": round(oov_prop, 4), "Percentage (%)": round(oov_perc, 2)})
     df = pd.DataFrame(rows)
     
     col1, col2 = st.columns([1, 2])
@@ -261,6 +263,7 @@ def display_profiler_results(tokens, profile_map, name, wl_name):
     with st.expander(f"View OOV Words for {name} ({wl_name})"):
         if oov_counts:
             oov_df = pd.DataFrame(oov_counts.items(), columns=["Word", "Frequency"])
+            oov_df["Proportion"] = round(oov_df["Frequency"] / total, 4)
             oov_df["Percentage (%)"] = round(oov_df["Frequency"] / total * 100, 2)
             oov_df = oov_df.sort_values(by="Frequency", ascending=False).head(100)
             st.dataframe(oov_df, use_container_width=True)
