@@ -1,0 +1,12 @@
+<<<<<<< HEAD
+hanya
+contoh
+kalimat
+saja
+=======
+hanya
+contoh
+kalimat
+saja
+>>>>>>> fe6f643 (Initial commit: Indonesian Word Profiler with wordlists)
+.
