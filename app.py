@@ -4,6 +4,9 @@ import re
 import altair as alt
 from collections import Counter
 
+import pypdf
+import io
+
 # --- Constants & Configuration ---
 # File paths (relative to the current directory)
 TYPE_WORDLIST_PATH = "tbik_wordlist_type.csv"
@@ -28,6 +31,29 @@ def load_wordlist(path, category_col):
         st.error(f"Error loading {path}: {e}")
         return {}
 
+def extract_text_from_pdf(uploaded_file):
+    """Extracts text from an uploaded PDF file."""
+    try:
+        reader = pypdf.PdfReader(uploaded_file)
+        text = ""
+        for page in reader.pages:
+            content = page.extract_text()
+            if content:
+                text += content + "\n"
+        return text
+    except Exception as e:
+        st.error(f"Error extracting PDF text: {e}")
+        return ""
+
+def safe_decode(bytes_content):
+    """Try various encodings to decode bytes content."""
+    for enc in ["utf-8", "latin-1", "cp1252"]:
+        try:
+            return bytes_content.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return bytes_content.decode("utf-8", errors="ignore")
+
 def parse_custom_wordlist(uploaded_file):
     """Parses a custom wordlist file and returns a mapping {word: category}."""
     mapping = {}
@@ -38,7 +64,7 @@ def parse_custom_wordlist(uploaded_file):
         elif filename.endswith(".xlsx"):
             df = pd.read_excel(uploaded_file)
         elif filename.endswith(".txt"):
-            content = uploaded_file.read().decode("utf-8")
+            content = safe_decode(uploaded_file.read())
             lines = [line.strip() for line in content.split("\n") if line.strip()]
             if lines and "\t" in lines[0]:
                 rows = [l.split("\t") for l in lines]
@@ -129,9 +155,9 @@ def main():
     st.sidebar.subheader("1. Text Inputs")
     available_samples = [k for k in SAMPLE_TEXTS.keys() if k != "None"]
     sample_choices = st.sidebar.multiselect("Select built-in demo texts:", available_samples)
-    uploaded_files = st.sidebar.file_uploader("Upload text files (.txt)", type=["txt"], accept_multiple_files=True)
+    uploaded_files = st.sidebar.file_uploader("Upload text or PDF files", type=["txt", "pdf"], accept_multiple_files=True)
     direct_text = st.sidebar.text_area("Paste text here (Max 1000 words):", height=150)
-
+    
     st.sidebar.subheader("2. Custom Wordlists")
     custom_wl_files = st.sidebar.file_uploader("Upload custom wordlists (CSV/XLSX/TXT):", type=["csv", "xlsx", "txt"], accept_multiple_files=True)
     
@@ -143,7 +169,13 @@ def main():
     
     all_inputs = {}
     for choice in sample_choices: all_inputs[f"Built-in: {choice}"] = SAMPLE_TEXTS[choice]
-    for f in uploaded_files: all_inputs[f"File: {f.name}"] = f.read().decode("utf-8")
+    
+    for f in uploaded_files:
+        if f.name.lower().endswith(".pdf"):
+            all_inputs[f"PDF: {f.name}"] = extract_text_from_pdf(f)
+        else:
+            all_inputs[f"File: {f.name}"] = safe_decode(f.read())
+            
     if direct_text.strip():
         words = direct_text.split()
         if len(words) > 1000:
